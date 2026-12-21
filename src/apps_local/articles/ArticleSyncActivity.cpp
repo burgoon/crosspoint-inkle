@@ -134,7 +134,8 @@ bool ArticleSyncActivity::collectNew(const OpdsServer& server, const articles::A
 
 ArticleSyncActivity::Fetch ArticleSyncActivity::fetchArticle(const Pending& article, const std::string& fileName) {
   const std::string dest = articlePath(fileName);
-  const freeink::opds::HttpAuth auth = opdsClient.downloadAuth();
+  // Articles fork: the SDK only gives credentials for the feed's own origin.
+  const freeink::opds::HttpAuth auth = opdsClient.downloadAuth(article.url);
   std::vector<HttpDownloader::Header> headers = auth.headers;
   if (!auth.bearer.empty()) headers.push_back({"Authorization", "Bearer " + auth.bearer});
   // The downloader stages into a temp file and only replaces dest on success,
