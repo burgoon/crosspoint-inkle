@@ -18,7 +18,16 @@
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
 
-enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, OPDS_BROWSER, FILE_TRANSFER, INKLE, SETTINGS_MENU };
+enum class HomeMenuItem {
+  NONE,
+  FILE_BROWSER,
+  LIBRARY,
+  PLUGINS,
+  OPDS_BROWSER,
+  FILE_TRANSFER,
+  INKLE,  // Inkle fork
+  SETTINGS_MENU
+};
 
 /**
  * ActivityManager
@@ -92,7 +101,7 @@ class ActivityManager {
   void goToFileBrowser(std::string path = {});
   void goToLibrary(int initialTab = 0);  // Articles fork: the article shelf returns to a chosen tab
   void goToBrowser();
-  void goToPlugins(bool showOpds);
+  void goToPlugins();
   void goToReader(std::string path, bool allowFastInitialRefresh = false);
   void goToSleep(bool fromTimeout = false);
   void goToBoot();
