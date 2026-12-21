@@ -3,7 +3,8 @@
 # Daily: fetch upstream tags, find the newest stable one (no "rc"), merge it into
 # `inkle` if it is not already there, build the X4 Pro firmware, push, tag
 # <upstream>-inkle.<rev> and publish a release with the firmware attached.
-# A conflict or build failure opens an issue and leaves the branch untouched.
+# A conflict or build failure fails the run with the details in its summary (and
+# an issue if issues are enabled), leaving the branch untouched.
 name: Inkle upstream sync
 
 on:
@@ -82,14 +83,19 @@ jobs:
             echo "ok=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Open issue on conflict
+      - name: Report merge conflict
         if: steps.upstream.outputs.merged == 'false' && steps.merge.outputs.ok == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="${{ steps.upstream.outputs.tag }}"
           body="Merging upstream tag \`$tag\` into \`inkle\` conflicted in:\n\n\`\`\`\n$(cat /tmp/conflicts.txt)\n\`\`\`\n\nResolve by hand: take upstream everywhere except \`src/apps_local/\`, every line marked \`Inkle fork\` or \`Articles fork\` (search for those words), the fork lines in \`OtaUpdater.cpp\` and \`platformio.ini\`, and \`README.md\`. Then rerun this workflow."
-          gh issue create -R "${{ github.repository }}" --title "upstream sync $tag: merge conflict" --body "$(printf "$body")" || true
+          # The run summary always works; an issue is filed too only if issues are enabled.
+          printf "## Upstream sync $tag: merge conflict\n\n$body\n" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=Upstream sync $tag::Merge conflict in $(paste -sd, /tmp/conflicts.txt). See the run summary."
+          if [ "$(gh api "repos/${{ github.repository }}" -q .has_issues)" = "true" ]; then
+            gh issue create -R "${{ github.repository }}" --title "upstream sync $tag: merge conflict" --body "$(printf "$body")" || true
+          fi
           exit 1
 
       - name: Set up Python
@@ -140,13 +146,18 @@ jobs:
           cp .pio/build/x4pro-gh_release/firmware.bin "crosspoint-${version}-inkle.${rev}-x4pro.bin"
           sha256sum "crosspoint-${version}-inkle.${rev}-x4pro.bin" > SHA256SUMS.txt
 
-      - name: Open issue on build failure
+      - name: Report build failure
         if: failure() && steps.merge.outputs.ok == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh issue create -R "${{ github.repository }}" --title "upstream sync ${{ steps.upstream.outputs.tag }}: build or tests failed" \
-            --body "The merge was clean but the build or host tests failed. See the workflow run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" || true
+          tag="${{ steps.upstream.outputs.tag }}"
+          body="The merge of upstream \`$tag\` was clean but the build or host tests failed. See the **Build and test** step: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          printf "## Upstream sync $tag: build or tests failed\n\n$body\n" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=Upstream sync $tag::Merge was clean but the build or host tests failed. See the Build and test step."
+          if [ "$(gh api "repos/${{ github.repository }}" -q .has_issues)" = "true" ]; then
+            gh issue create -R "${{ github.repository }}" --title "upstream sync $tag: build or tests failed" --body "$body" || true
+          fi
 
       - name: Push branch and tag
         if: steps.build.outcome == 'success'
